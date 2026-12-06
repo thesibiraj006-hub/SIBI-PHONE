@@ -1,0 +1,29 @@
+Act as an expert Android build engineer.
+
+Inspect my entire GitHub repository, including the uploaded Android ZIP file.
+
+My goal is to build a working debug APK for SIBI PHONE using GitHub Actions.
+
+First inspect the actual Gradle build failure and all project configuration files. Identify and fix the real cause rather than guessing.
+
+Create a complete, valid GitHub Actions workflow for this project.
+
+Requirements:
+
+- Workflow filename: build-sibi-phone.yml
+- Workflow path: .github/workflows/build-sibi-phone.yml
+- Manual execution using workflow_dispatch.
+- Use Ubuntu and JDK 17.
+- Extract the existing project ZIP automatically.
+- Locate the actual Android project root.
+- Check and correct Gradle, Android Gradle Plugin, Kotlin and JVM compatibility.
+- Preserve the existing application source code and design.
+- Fix genuine Kotlin compilation errors.
+- Run assembleDebug.
+- Upload the generated APK using actions/upload-artifact@v4.
+- Artifact name: SIBI-PHONE-APK.
+- Use only free GitHub-hosted build tools.
+- Do not require another ZIP upload.
+- Do not claim success unless the build actually succeeds.
+
+Return the complete YAML workflow source, ready to paste into the GitHub editor. Also explain any required project-source corrections separately.
