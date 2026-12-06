@@ -1,5 +1,5 @@
 
-name: Build SIBI PHONE APK
+name: SIBI PHONE APK Builder
 
 on:
   workflow_dispatch:
@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   build:
-    name: Build Android Debug APK
+    name: Build SIBI PHONE
     runs-on: ubuntu-latest
 
     steps:
@@ -22,63 +22,65 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Extract Android project ZIP
-        run: |
-          mkdir -p .build-src
-          ZIP_FILE=$(find . -maxdepth 1 -type f -iname '*.zip' | head -n 1)
-          if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: No project ZIP found in repository root."
-            exit 1
-          fi
-          echo "Extracting: $ZIP_FILE"
-          unzip -q "$ZIP_FILE" -d .build-src
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
 
-      - name: Locate Android project
+      - name: Install Android SDK 35
         run: |
-          SETTINGS=$(find .build-src -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
-          if [ -z "$SETTINGS" ]; then
-            echo "ERROR: settings.gradle not found."
-            exit 1
-          fi
-          PROJECT_DIR=$(dirname "$SETTINGS")
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Android project: $PROJECT_DIR"
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Set up Gradle
+      - name: Install Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Align Java and Kotlin targets
+      - name: Extract Android project
         run: |
-          cat > "$RUNNER_TEMP/targets.init.gradle" <<'EOF'
-          gradle.projectsEvaluated {
-              allprojects {
-                  tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
-                      sourceCompatibility = '17'
-                      targetCompatibility = '17'
-                  }
-                  tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
-                      kotlinOptions.jvmTarget = '17'
-                  }
-              }
-          }
-          EOF
+          mkdir -p .build-src
+          ZIP_FILE="SIBI-PHONE-Android-Starter.zip"
+
+          if [ ! -f "$ZIP_FILE" ]; then
+            echo "ERROR: Project ZIP not found."
+            exit 1
+          fi
+
+          unzip -q "$ZIP_FILE" -d .build-src
+
+      - name: Locate Android project
+        run: |
+          SETTINGS=$(find .build-src -type f \
+            -name settings.gradle.kts -print -quit)
+
+          if [ -z "$SETTINGS" ]; then
+            echo "ERROR: Android project settings file not found."
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$SETTINGS")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+          echo "Project located at: $PROJECT_DIR"
 
       - name: Build debug APK
         run: |
-          gradle -I "$RUNNER_TEMP/targets.init.gradle" -p "$PROJECT_DIR" assembleDebug --stacktrace
+          gradle -p "$PROJECT_DIR" \
+            assembleDebug --no-daemon --stacktrace
 
-      - name: Find and prepare APK
+      - name: Verify APK
         run: |
-          APK=$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)
+          APK=$(find "$PROJECT_DIR" -type f \
+            -path "*/build/outputs/apk/debug/*.apk" \
+            -print -quit)
+
           if [ -z "$APK" ]; then
             echo "ERROR: APK was not generated."
             exit 1
           fi
+
           mkdir -p output
           cp "$APK" output/SIBI-PHONE-debug.apk
-          ls -lh output/SIBI-PHONE-debug.apk
+          unzip -t output/SIBI-PHONE-debug.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
