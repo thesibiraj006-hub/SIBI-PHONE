@@ -24,10 +24,11 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: ''
 
       - name: Install Android SDK 35
         run: |
-          yes | sdkmanager --licenses
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Install Gradle 8.9
@@ -41,7 +42,7 @@ jobs:
           ZIP_FILE="SIBI-PHONE-Android-Starter.zip"
 
           if [ ! -f "$ZIP_FILE" ]; then
-            echo "ERROR: Project ZIP not found."
+            echo "ERROR: Project ZIP not found in repository root."
             exit 1
           fi
 
@@ -53,13 +54,12 @@ jobs:
             -name settings.gradle.kts -print -quit)
 
           if [ -z "$SETTINGS" ]; then
-            echo "ERROR: Android project settings file not found."
+            echo "ERROR: settings.gradle.kts not found."
             exit 1
           fi
 
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
           echo "Project located at: $PROJECT_DIR"
 
       - name: Build debug APK
