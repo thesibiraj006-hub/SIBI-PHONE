@@ -21,47 +21,37 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Extract Android project ZIP
+      - name: Extract Android project
         run: |
           mkdir -p .build-src
-          ZIP_FILE=$(find . -maxdepth 1 -type f -iname '*.zip' -print -quit)
+          ZIP_FILE=$(find . -maxdepth 1 -type f -iname '*.zip' | head -n 1)
           if [ -z "$ZIP_FILE" ]; then
-            echo "No project ZIP file found in repository root."
+            echo "ERROR: Project ZIP not found."
             exit 1
           fi
           unzip -q "$ZIP_FILE" -d .build-src
 
-      - name: Set up Gradle 8.9
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
       - name: Build debug APK
         run: |
-          SETTINGS=$(find .build-src -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
+          SETTINGS=$(find .build-src -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1)
           if [ -z "$SETTINGS" ]; then
-            echo "Could not find settings.gradle in extracted ZIP."
+            echo "ERROR: settings.gradle not found in ZIP."
+            find .build-src -maxdepth 4 -type f
             exit 1
           fi
-
           PROJECT_DIR=$(dirname "$SETTINGS")
-
-          cat > "$RUNNER_TEMP/java17.init.gradle" <<'EOF'
-          gradle.projectsEvaluated {
-              allprojects {
-                  tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
-                      sourceCompatibility = '17'
-                      targetCompatibility = '17'
-                  }
-              }
-          }
-          EOF
-
-          gradle -I "$RUNNER_TEMP/java17.init.gradle" -p "$PROJECT_DIR" assembleDebug
+          echo "Building project in: $PROJECT_DIR"
+          gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: SIBI-PHONE-debug-APK
+          name: SIBI-PHONE-APK
           path: .build-src/**/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+        
