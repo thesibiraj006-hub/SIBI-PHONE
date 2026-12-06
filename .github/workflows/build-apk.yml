@@ -4,6 +4,9 @@ name: Build SIBI PHONE APK
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -18,11 +21,14 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Extract project ZIP
+      - name: Extract Android project ZIP
         run: |
           mkdir -p .build-src
-          ZIP_FILE=$(find . -maxdepth 1 -type f -iname '*.zip' | head -n 1)
-          test -n "$ZIP_FILE"
+          ZIP_FILE=$(find . -maxdepth 1 -type f -iname '*.zip' -print -quit)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "No project ZIP file found in repository root."
+            exit 1
+          fi
           unzip -q "$ZIP_FILE" -d .build-src
 
       - name: Set up Gradle 8.9
@@ -33,9 +39,25 @@ jobs:
       - name: Build debug APK
         run: |
           SETTINGS=$(find .build-src -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
-          test -n "$SETTINGS"
+          if [ -z "$SETTINGS" ]; then
+            echo "Could not find settings.gradle in extracted ZIP."
+            exit 1
+          fi
+
           PROJECT_DIR=$(dirname "$SETTINGS")
-          gradle -p "$PROJECT_DIR" assembleDebug
+
+          cat > "$RUNNER_TEMP/java17.init.gradle" <<'EOF'
+          gradle.projectsEvaluated {
+              allprojects {
+                  tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
+                      sourceCompatibility = '17'
+                      targetCompatibility = '17'
+                  }
+              }
+          }
+          EOF
+
+          gradle -I "$RUNNER_TEMP/java17.init.gradle" -p "$PROJECT_DIR" assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
