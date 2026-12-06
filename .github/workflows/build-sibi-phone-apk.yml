@@ -1,5 +1,5 @@
 
-name: SIBI PHONE APK Builder
+name: Build SIBI PHONE V2 APK
 
 on:
   workflow_dispatch:
@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   build:
-    name: Build SIBI PHONE
+    name: Build SIBI PHONE V2
     runs-on: ubuntu-latest
 
     steps:
@@ -36,55 +36,46 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract Android project
+      - name: Extract Version 2 project
         run: |
           mkdir -p .build-src
-          ZIP_FILE="SIBI-PHONE-Android-Starter.zip"
+          unzip -q SIBI-PHONE-Android-v2.zip -d .build-src
 
-          if [ ! -f "$ZIP_FILE" ]; then
-            echo "ERROR: Project ZIP not found in repository root."
-            exit 1
-          fi
-
-          unzip -q "$ZIP_FILE" -d .build-src
-
-      - name: Locate Android project
+      - name: Locate Version 2 project
         run: |
           SETTINGS=$(find .build-src -type f \
             -name settings.gradle.kts -print -quit)
 
           if [ -z "$SETTINGS" ]; then
-            echo "ERROR: settings.gradle.kts not found."
+            echo "ERROR: Version 2 project not found."
             exit 1
           fi
 
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Project located at: $PROJECT_DIR"
+          echo "Found project: $PROJECT_DIR"
 
-      - name: Build debug APK
+      - name: Build Version 2 APK
         run: |
           gradle -p "$PROJECT_DIR" \
             assembleDebug --no-daemon --stacktrace
 
       - name: Verify APK
         run: |
-          APK=$(find "$PROJECT_DIR" -type f \
-            -path "*/build/outputs/apk/debug/*.apk" \
-            -print -quit)
+          APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
 
-          if [ -z "$APK" ]; then
-            echo "ERROR: APK was not generated."
+          if [ ! -f "$APK" ]; then
+            echo "ERROR: APK not generated."
             exit 1
           fi
 
+          unzip -t "$APK"
           mkdir -p output
-          cp "$APK" output/SIBI-PHONE-debug.apk
-          unzip -t output/SIBI-PHONE-debug.apk
+          cp "$APK" output/SIBI-PHONE-V2-debug.apk
 
-      - name: Upload APK artifact
+      - name: Upload Version 2 APK
         uses: actions/upload-artifact@v4
         with:
-          name: SIBI-PHONE-debug-APK
-          path: output/SIBI-PHONE-debug.apk
+          name: SIBI-PHONE-V2-debug-APK
+          path: output/SIBI-PHONE-V2-debug.apk
           if-no-files-found: error
